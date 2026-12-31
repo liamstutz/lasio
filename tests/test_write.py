@@ -398,6 +398,25 @@ def test_to_csv_units_parentheses():
     assert csv_output[0] == proof_output[0]
 
 
+def test_to_csv_materializes_data_once():
+    class CountingLAS(lasio.LASFile):
+        reads = 0
+
+        @property
+        def data(self):
+            self.reads += 1
+            return super().data
+
+    las = CountingLAS()
+    las.append_curve("DEPT", [1, 2, 3], unit="m")
+    las.append_curve("GR", [10, 11, 12], unit="API")
+    output = StringIO()
+    las.to_csv(output, units_loc="[]", delimiter=";", lineterminator="\r\n")
+
+    assert output.getvalue() == "DEPT [m];GR [API]\r\n1;10\r\n2;11\r\n3;12\r\n"
+    assert las.reads == 1
+
+
 def test_to_csv_units_brackets():
     las = read(egfn("sample.las"))
     las.to_csv("test.csv", units_loc="[]")

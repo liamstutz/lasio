@@ -691,8 +691,8 @@ class LASFile(object):
             if units_loc == "line":
                 writer.writerow(units)
 
-        for i in range(self.data.shape[0]):
-            writer.writerow(self.data[i, :])
+        # The data property stacks every curve each time it is accessed.
+        writer.writerows(self.data)
 
         if opened_file:
             file_ref.close()
