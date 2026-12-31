@@ -108,3 +108,33 @@ def test_replace_curve():
     las["NPHI"] = lasio.CurveItem("NPHI", "%", "Porosity", data=(las["NPHI"] * 100))
     assert las.keys() == ["DEPT", "DT", "RHOB", "NPHI", "SFLU", "SFLA", "ILM", "ILD"]
     assert (las["NPHI"] == [45, 45, 45]).all()
+
+
+@pytest.mark.parametrize("width", [2, 4])
+def test_set_data_truncate_preserves_declared_curves(width):
+    las = lasio.LASFile()
+    las.append_curve("DEPT", [0.0], unit="M")
+    las.append_curve("GR", [0.0], unit="API")
+    data = np.arange(3 * width).reshape(3, width)
+
+    las.set_data(data, truncate=True)
+
+    assert las.keys() == ["DEPT", "GR"]
+    assert [curve.unit for curve in las.curves] == ["M", "API"]
+    np.testing.assert_array_equal(las.data, data[:, :2])
+
+
+def test_set_data_truncate_includes_dataframe_index():
+    pd = pytest.importorskip("pandas")
+    las = lasio.LASFile()
+    las.append_curve("DEPT", [0.0])
+    las.append_curve("GR", [0.0])
+    frame = pd.DataFrame(
+        {"GR": [45.0, 46.0], "EXTRA": [1.0, 2.0]},
+        index=pd.Index([100.0, 100.5], name="DEPT"),
+    )
+
+    las.set_data(frame, truncate=True)
+
+    assert las.keys() == ["DEPT", "GR"]
+    np.testing.assert_array_equal(las.data, [[100.0, 45.0], [100.5, 46.0]])

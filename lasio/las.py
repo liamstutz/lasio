@@ -974,14 +974,12 @@ class LASFile(object):
             pass
         else:
             if isinstance(array_like, pd.DataFrame):
-                return self.set_data_from_df(
-                    array_like, **dict(names=names, truncate=False)
-                )
+                return self.set_data_from_df(array_like, names=names, truncate=truncate)
         data = np.asarray(array_like)
 
         # Truncate data array if necessary.
         if truncate:
-            data = data[:, len(self.curves)]
+            data = data[:, : len(self.curves)]
 
         # Extend curves list if necessary.
         while data.size > 0 and (data.shape[1] > len(self.curves)):
