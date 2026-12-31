@@ -130,3 +130,20 @@ def test_stack_mnemonics_in_list_not_in_LAS():
     assert (e.value.args[0] == "TCMR, KTIM not found in LAS curves.") or (
         e.value.args[0] == "KTIM, TCMR not found in LAS curves."
     )
+
+
+def test_stack_curves_ignores_unselected_text_and_preserves_repeated_channels():
+    las = lasio.LASFile()
+    las.append_curve("DEPTH", [10.0, 11.0])
+    las.append_curve("CBP10", [1.0, np.nan])
+    las.append_curve("FACIES", ["sand", "shale"])
+    las.append_curve("CBP2", [2.0, 3.0])
+
+    stacked = las.stack_curves("CBP")
+    assert np.issubdtype(stacked.dtype, np.floating)
+    np.testing.assert_equal(stacked, [[2.0, 1.0], [3.0, np.nan]])
+
+    repeated = las.stack_curves(["CBP10", "CBP2", "CBP10"], sort_curves=False)
+    np.testing.assert_equal(repeated, [[1.0, 2.0, 1.0], [np.nan, 3.0, np.nan]])
+    repeated[0, 0] = 99.0
+    assert las["CBP10"][0] == 1.0

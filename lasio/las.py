@@ -1034,7 +1034,7 @@ class LASFile(object):
                 to stacking.
 
         Returns:
-            2-D numpy array
+            2-D numpy array with dtype determined by the selected curves.
         """
         if isinstance(mnemonic, np.ndarray):
             mnemonic = list(mnemonic)
@@ -1042,27 +1042,34 @@ class LASFile(object):
         if (not mnemonic) or (not all([i for i in mnemonic])):
             raise ValueError("`mnemonic` must not contain empty element")
 
-        keys = self.curves.keys()
+        # Stacking the full log first can coerce numeric channels to strings
+        # when an unrelated curve contains text.
+        by_name = {}
+        for curve in self.curves:
+            by_name.setdefault(curve.mnemonic, curve)
         if isinstance(mnemonic, str):
-            channels = [i for i in keys if i.startswith(mnemonic)] or [mnemonic]
+            channels = [key for key in by_name if key.startswith(mnemonic)] or [
+                mnemonic
+            ]
         elif isinstance(mnemonic, Sequence):
             channels = list(mnemonic)
         else:
             raise TypeError("`mnemonic` argument must be string or sequence")
 
-        if not set(keys).issuperset(set(channels)):
-            missing = ", ".join(set(channels).difference(set(keys)))
-            raise KeyError("{} not found in LAS curves.".format(missing))
+        missing = set(channels).difference(by_name)
+        if missing:
+            raise KeyError("{} not found in LAS curves.".format(", ".join(missing)))
 
         if sort_curves:
             # Sort the channel list by numbers in the element strings
             # Example: ['CBP2', 'CBP1'] > ['CBP1', 'CBP2']
-            channels.sort(key=lambda x: [
-                int(i) if i.isdigit() else i for i in re.split(r"(\d+)", x)
-            ])
+            channels.sort(
+                key=lambda x: [
+                    int(i) if i.isdigit() else i for i in re.split(r"(\d+)", x)
+                ]
+            )
 
-        indices = [keys.index(i) for i in channels]
-        return self.data[:, indices]
+        return np.vstack([by_name[channel].data for channel in channels]).T
 
     @property
     def index(self):
